@@ -17,9 +17,13 @@ under `docs/rype/`.
 
 ## Requirements for users
 
-- **Browser**: tested on desktop Chrome and Chromium-based Edge. Firefox and
-  Safari are untested; the page relies on OPFS synchronous access handles in
-  workers and on 4 GB wasm32 worker heaps.
+- **Browser**: tested on desktop Chrome, Chromium-based Edge and Safari;
+  Firefox (111 or later) should work but is untested. The page relies on OPFS
+  synchronous access handles in workers and on multi-GB wasm32 worker heaps.
+  At load it checks for WebAssembly, OPFS and sync access handles and, if one
+  is missing, shows a red notice in the top-right corner and says so in the
+  Index step instead of offering an index; a browser without
+  `navigator.deviceMemory` gets a yellow notice that runs are slower.
 - **Memory**: the default of 4 RYpe workers plus 4 minimap2 workers wants about
   16 GB of RAM. On Chromium the page scales the worker count down when
   `navigator.deviceMemory` reports less, and halves the minimap2 width after a
@@ -35,10 +39,17 @@ under `docs/rype/`.
   9 GB for the minimap2 index on the first short-read run. Allow roughly 15 GB
   free. Declining stores nothing and streams the index from the server on every
   run, which is much slower. The stored files can be removed at any time from
-  the Index card.
+  the Index card. Nothing is fetched until you choose; the built-in example
+  (Index card, "Try the example") runs without either.
 - **Server**: the default index bundle is
   `https://ftp.microbio.me/pub/rype/host-filter/v1/`, which serves `Range` and
-  CORS headers. `?index=<url>` points the page at another bundle.
+  CORS headers. `?index=<url>` points the page at another bundle. The server
+  must send the index files uncompressed: byte ranges address the bytes on the
+  wire, so a host that gzips `.parquet` responses (GitHub Pages does) breaks
+  the reader. The page refuses such a URL with a message saying so when it
+  can see the `Content-Encoding` header, which is the case same-origin or
+  when the host lists it in `Access-Control-Expose-Headers`; otherwise the
+  failure surfaces as a parquet decode error.
 
 ## How it works
 
@@ -80,7 +91,8 @@ Measurements, design notes and the history behind these choices are in
 
 | Path | What it is |
 |---|---|
-| `web/index.html` | The page: UI, consent dialog, progress, report. Reads the demo query parameters listed under Tests. |
+| `web/index.html` | The page: UI, consent card, progress, report. Reads the demo query parameters listed under Tests. |
+| `web/example/` | The built-in example: a 1 Mb slice of chromosome 1 as a `.ryxdi` and 4,000 reads (half from it, half random). Streamed from beside the page, nothing stored, no consent needed. |
 | `web/worker.js`, `web/classifier.js`, `web/mm_worker.js`, `web/spool_worker.js`, `web/gzip_worker.js`, `web/probe_worker.js`, `web/fsutil.js` | Coordinator, RYpe workers, minimap2 workers, OPFS spool, gzip pool, wasm heap probe, shared WORKERFS and byte-range helpers. |
 | `web/rype_mask.{js,wasm}` | **Built artifact.** RYpe + `src/mask.c` + `src/gz.c`, produced by `build.sh`. Not committed. |
 | `web/mm_filter.{js,wasm}` | **Built artifact.** minimap2 + `src/mm.c`, produced by `build_mm2.sh` and `build.sh`. Not committed. |
@@ -88,7 +100,7 @@ Measurements, design notes and the history behind these choices are in
 | `web/THIRD_PARTY_LICENSES.txt` | **Built artifact.** Copy of `THIRD_PARTY_LICENSES.md` made by `build.sh`, linked from the page footer. |
 | `web/logo.png` | Hero illustration. |
 | `src/` | C shims: `mask.c` (RYpe filter/classify), `gz.c` (multi-member gunzip), `mm.c` (minimap2 part loading and paired mapping), `rype.h` (copied from RYpe by `build.sh`). |
-| `third_party/RYpe` | Git submodule: RYpe on the `michaeliter/wasm32-support` branch (the-miint/RYpe PR #30). |
+| `third_party/RYpe` | Git submodule: the-miint/RYpe `main` (the wasm32 support merged in PR #30 is part of the 1.0.0 release). |
 | `third_party/minimap2` | Git submodule: the-miint/minimap2, branch `v2.30-miint`. |
 | `build.sh`, `build_mm2.sh`, `emcc_flags.sh` | Build scripts and the link flags shared by both modules. |
 | `serve.mjs` | Dev server with `Range` and CORS support. |
@@ -143,7 +155,7 @@ the wasm heap probe. The `?demo=1` hooks used
 by the tests drive the same worker paths without file dialogs, e.g.
 `?demo=1&idx=wol2_12&src=url&paired=1&mode=classify&thr=0.1&batchMB=0.5`
 (`idx`, `src=url|local`, `paired`, `mode=filter|classify`, `thr`, `gz=1|multi`,
-`gzout`, `r1`, `rt=short|long`, `bundle`, `consent=ask`, `simulateFail`,
+`gzout`, `r1`, `rt=short|long`, `bundle`, `consent=ask`, `example=1`, `simulateFail`,
 `mmSimulateFail`).
 
 ## Tests

@@ -46,8 +46,11 @@ skips for the human and CHM13 cases; that is expected, not a failure.
 - `navigator`: fields to override on `navigator` before the page loads
   (`{"deviceMemory": null}` makes Chrome look like Safari). `expect.workers` and
   `expect.mmWorkers` check the counts the page chose.
+- `expect.error_includes`: the page is expected to refuse (set `window.__error`)
+  with a message containing the text, e.g. the browser check with
+  `navigator: {"storage": null}`.
 - `click`: a CSS selector clicked once visible, before the run starts (the
-  consent dialog buttons `#consentYes` / `#consentNo`). `cancel: true |
+  consent card buttons `#consentYes` / `#consentNo`). `cancel: true |
   "<stage>"` presses Cancel at that stage and checks the rerun. `clear: "<picker
   id>"` presses that picker's clear button first. `rerun: true` runs a second
   job in the same page (checks that released classifiers are remounted).
@@ -77,7 +80,11 @@ skips for the human and CHM13 cases; that is expected, not a failure.
   `web/spool_worker.js`, not the coordinator, because OPFS promises are not
   serviced in a worker saturated with 256 MB batch messages.
 - **Consent and caching.** `localStorage` `rype.cache` is `keep` or `stream`;
-  `?cache=0` forces streaming. The mount message carries `cache`; the worker
+  `?cache=0` forces streaming; `rype.paused` is set by Stop download and makes the
+  next visit show the stopped state (resume link) instead of resuming by itself.
+  The consent card is inline in the Index step and
+  nothing mounts (so RYpen stays disabled) until it is answered; `web/example/`
+  (a chromosome 1 slice index and 4,000 reads) runs without it, streamed, `?example=1`. The mount message carries `cache`; the worker
   only writes to OPFS when `source === 'url'` and `cache !== false`.
 - **Memory fallback state.** `localStorage` `rype.attempt` records the minimap2
   width of a run in progress; finding it on load means the tab was killed
